@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TMR industries — 精密加工の町工場がつくる、超軽量の山道具。</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Noto+Serif+JP:wght@300;400;500&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;}
+  html,body{margin:0;background:#050404;}
+  button{font:inherit;}
+  ::selection{background:#e8e6e1;color:#0a0a0a;}
+  @keyframes cue{0%,100%{transform:translateY(0);opacity:.25}50%{transform:translateY(7px);opacity:1}}
+
+  /* container-query driven responsive nav (matches the .dc.html source) */
+  [data-r="nav-desktop"]{display:flex;}
+  [data-r="nav-mobile"]{display:none;}
+  @container scroller (max-width: 680px){
+    [data-r="nav-desktop"]{display:none !important;}
+    [data-r="nav-mobile"]{display:flex !important;}
+  }
+  /* fallback for browsers without container queries, when in mobile device frame */
+  .is-mobile [data-r="nav-desktop"]{display:none !important;}
+  .is-mobile [data-r="nav-mobile"]{display:flex !important;}
+</style>
+</head>
+<body>
+<div id="stage" style="background:#050404;height:100vh;width:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;">
+  <div id="frame">
+    <div id="scroller" style="height:100%;width:100%;overflow-y:auto;overflow-x:hidden;container-type:inline-size;container-name:scroller;background:#0a0a0a;color:#e8e6e1;font-family:'Archivo','Zen Kaku Gothic New',sans-serif;position:relative;-webkit-font-smoothing:antialiased;"></div>
+  </div>
+</div>
+
+<!-- device toggle -->
+<div style="position:fixed;bottom:18px;right:18px;z-index:200;display:flex;align-items:center;gap:0;background:#141413;border:1px solid rgba(232,230,225,.16);padding:4px;">
+  <span style="font-family:'Space Mono',monospace;font-size:9px;letter-spacing:.14em;color:#56544e;padding:0 10px 0 6px;">VIEW</span>
+  <button id="btn-pc" data-dev="desktop">PC</button>
+  <button id="btn-sp" data-dev="mobile">SP</button>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---- configurable props (mirrors the .dc.html data-props) ----
+  var accent = '#e8e6e1';
+  var showSpecs = true;
+
+  // ---- data ----
+  var products = [
+    { code:'TI-CUP-220',  name:'Ti Cup 220',        jp:'チタンカップ 220',     material:'Ti-6Al-4V', weight:'48g',  price:'¥6,800',  cat:'TITANIUM', shot:'Ti CUP 220' },
+    { code:'UL-PACK-38',  name:'UL Pack 38',        jp:'ULバックパック 38L',   material:'X-Pac VX21',weight:'620g', price:'¥38,000', cat:'PACK',     shot:'UL PACK 38' },
+    { code:'TI-STAKE-V',  name:'Ti Stake V',        jp:'チタンペグ V型 ×6',    material:'Ti GR1',    weight:'9g',   price:'¥980',    cat:'TITANIUM', shot:'Ti STAKE V' },
+    { code:'AL-STOVE-01', name:'Alcohol Stove 01',  jp:'アルコールストーブ',   material:'Ti-6Al-4V', weight:'22g',  price:'¥7,400',  cat:'COOK',     shot:'STOVE 01' },
+    { code:'TI-POT-700',  name:'Ti Pot 700',        jp:'チタンポット 700ml',   material:'Ti GR1',    weight:'96g',  price:'¥9,800',  cat:'COOK',     shot:'Ti POT 700' },
+    { code:'MC-BINER-S',  name:'Machined Biner S',  jp:'削り出しカラビナ S',   material:'Al 7075',   weight:'14g',  price:'¥3,200',  cat:'PARTS',    shot:'BINER S' },
+    { code:'TI-SPORK',    name:'Ti Spork',          jp:'チタンスポーク',       material:'Ti GR1',    weight:'11g',  price:'¥2,400',  cat:'COOK',     shot:'Ti SPORK' },
+    { code:'UL-SACK-8',   name:'UL Stuff Sack 8',   jp:'スタッフサック 8L',    material:'X-Pac VX21',weight:'24g',  price:'¥2,800',  cat:'PACK',     shot:'SACK 8' }
+  ];
+  var journal = [
+    { date:'2026.05.28', cat:'FIELD',  title:'富士山西麓、夜明けの稜線テスト',     shot:'FIELD — RIDGE' },
+    { date:'2026.05.12', cat:'MAKING', title:'一本の丸棒から、カップを削り出す',   shot:'MAKING — TURNING' },
+    { date:'2026.04.30', cat:'GEAR',   title:'48gのチタンカップができるまで',     shot:'GEAR — Ti CUP' },
+    { date:'2026.04.08', cat:'FIELD',  title:'南アルプス、3日間のULテスト',       shot:'FIELD — ALPS' },
+    { date:'2026.03.22', cat:'MAKING', title:'バリ取りという、最後の仕事',         shot:'MAKING — FINISH' },
+    { date:'2026.03.05', cat:'GEAR',   title:'アルコールストーブの炎を整える',     shot:'GEAR — STOVE' }
+  ];
+  var cats = ['ALL','TITANIUM','PACK','COOK','PARTS'];
+
+  // ---- state ----
+  var state = { page:'top', device:'desktop', navOpen:false, cat:'ALL', sent:false };
+
+  // ---- helpers ----
+  function esc(s){ return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+
+  var ctaStyle = "align-self:flex-start;background:"+accent+";color:#0a0a0a;border:none;padding:15px 28px;cursor:pointer;font-family:'Space Mono',monospace;font-size:12px;letter-spacing:.16em;";
+
+  function navItem(page, label){
+    var active = state.page === page;
+    return '<button data-go="'+page+'" style="background:none;border:none;cursor:pointer;padding:0;font-family:\'Space Mono\',monospace;font-size:11px;letter-spacing:.18em;color:#cfcdc7;position:relative;">'+label+
+      (active ? '<span style="position:absolute;left:0;right:0;bottom:-7px;height:1px;background:#e8e6e1;"></span>' : '')+'</button>';
+  }
+
+  function header(){
+    return ''+
+    '<header style="position:sticky;top:0;z-index:50;display:flex;align-items:center;justify-content:space-between;padding:16px clamp(20px,5cqw,64px);background:rgba(10,10,10,.74);backdrop-filter:blur(14px);border-bottom:1px solid rgba(232,230,225,.1);">'+
+      '<div data-go="top" style="display:flex;align-items:baseline;gap:9px;cursor:pointer;">'+
+        '<span style="font-family:\'Archivo\';font-weight:900;font-size:21px;letter-spacing:.04em;color:#e8e6e1;">TMR</span>'+
+        '<span style="font-family:\'Space Mono\',monospace;font-size:10px;letter-spacing:.32em;text-transform:uppercase;color:#8c8a83;">industries</span>'+
+      '</div>'+
+      '<nav data-r="nav-desktop" style="align-items:center;gap:34px;">'+
+        navItem('about','ABOUT')+navItem('products','PRODUCTS')+navItem('journal','JOURNAL')+
+        '<button data-go="contact" style="cursor:pointer;font-family:\'Space Mono\',monospace;font-size:11px;letter-spacing:.18em;color:#0a0a0a;background:#e8e6e1;border:none;padding:9px 16px;">CONTACT</button>'+
+      '</nav>'+
+      '<button data-r="nav-mobile" data-nav-toggle style="flex-direction:column;gap:5px;background:none;border:none;cursor:pointer;padding:4px;">'+
+        '<span style="display:block;width:22px;height:1.5px;background:#e8e6e1;"></span>'+
+        '<span style="display:block;width:22px;height:1.5px;background:#e8e6e1;"></span>'+
+      '</button>'+
+    '</header>'+
+    (state.navOpen ? mobileMenu() : '');
+  }
+
+  function mobileMenu(){
+    function mItem(page,label){
+      return '<button data-go="'+page+'" style="text-align:left;background:none;border:none;border-top:1px solid rgba(232,230,225,.08);cursor:pointer;padding:18px 24px;font-family:\'Archivo\';font-weight:600;font-size:16px;letter-spacing:.06em;color:#e8e6e1;">'+label+'</button>';
+    }
+    return '<nav style="display:flex;flex-direction:column;border-bottom:1px solid rgba(232,230,225,.1);background:#0c0c0b;">'+
+      mItem('about','ABOUT')+mItem('products','PRODUCTS')+mItem('journal','JOURNAL')+mItem('contact','CONTACT')+'</nav>';
+  }
+
+  var imgFill = "background:#101110;background-image:repeating-linear-gradient(135deg,rgba(232,230,225,.045) 0 1px,transparent 1px 11px);";
+
+  function productCard(p){
+    return ''+
+    '<article data-go="products" style="background:#0a0a0a;display:flex;flex-direction:column;cursor:pointer;transition:background .3s ease;" data-hover-bg="#0e0f0d">'+
+      '<div style="aspect-ratio:4/5;position:relative;'+imgFill+'overflow:hidden;">'+
+        '<span style="position:absolute;left:14px;top:12px;font-family:\'Space Mono\',monospace;font-size:9px;letter-spacing:.14em;color:#56544e;">[ IMAGE ]</span>'+
+        '<span style="position:absolute;left:14px;bottom:13px;font-family:\'Space Mono\',monospace;font-size:11px;letter-spacing:.06em;color:#9b998f;">'+esc(p.shot)+'</span>'+
+      '</div>'+
+      '<div style="padding:20px 22px 26px;display:flex;flex-direction:column;gap:9px;">'+
+        '<div style="display:flex;justify-content:space-between;font-family:\'Space Mono\',monospace;font-size:10px;letter-spacing:.12em;color:#6d6b64;"><span>'+esc(p.code)+'</span><span>'+esc(p.cat)+'</span></div>'+
+        '<h3 style="margin:0;font-family:\'Archivo\';font-weight:700;font-size:19px;letter-spacing:.01em;color:#f1efe9;">'+esc(p.name)+'</h3>'+
+        '<div style="font-family:\'Zen Kaku Gothic New\';font-size:13px;color:#8c8a83;">'+esc(p.jp)+'</div>'+
+        (showSpecs ? '<div style="display:flex;gap:14px;margin-top:4px;font-family:\'Space Mono\',monospace;font-size:10px;letter-spacing:.08em;color:#76746d;"><span>'+esc(p.material)+'</span><span>'+esc(p.weight)+'</span></div>' : '')+
+        '<div style="margin-top:8px;font-family:\'Archivo\';font-weight:600;font-size:15px;color:#e8e6e1;">'+esc(p.price)+'</div>'+
+      '</div>'+
+    '</article>';
+  }
+
+  function journalCard(j){
+    return ''+
+    '<article data-go="journal" style="background:#0a0a0a;cursor:pointer;transition:background .3s ease;" data-hover-bg="#0e0f0d">'+
+      '<div style="aspect-ratio:16/10;position:relative;'+imgFill+'">'+
+        '<span style="position:absolute;left:14px;bottom:13px;font-family:\'Space Mono\',monospace;font-size:11px;letter-spacing:.06em;color:#9b998f;">'+esc(j.shot)+'</span>'+
+      '</div>'+
+      '<div style="padding:20px 22px 28px;">'+
+        '<div style="display:flex;gap:14px;font-family:\'Space Mono\',monospace;font-size:10px;letter-spacing:.12em;color:#6d6b64;margin-bottom:14px;"><span>'+esc(j.date)+'</span><span style="opacity:.4;">／</span><span>'+esc(j.cat)+'</span></div>'+
+        '<h3 style="margin:0;font-family:\'Zen Kaku Gothic New\';font-weight:700;font-size:18px;line-height:1.5;color:#e8e6e1;">'+esc(j.title)+'</h3>'+
+      '</div>'+
+    '</article>';
+  }
+
+  function gridProducts(list){
+    return '<section style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:1px;background:rgba(232,230,225,.1);border-top:1px solid rgba(232,230,225,.1);border-bottom:1px solid rgba(232,230,225,.1);">'+list.map(productCard).join('')+'</section>';
+  }
+  function gridJournal(list){
+    return '<section style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1px;background:rgba(232,230,225,.1);border-top:1px solid rgba(232,230,225,.1);border-bottom:1px solid rgba(232,230,225,.1);">'+list.map(journalCard).join('')+'</section>';
+  }
+
+  // ---- pages ----
+  function pageTop(){
+    return '<main>'+
+      // HERO
+      '<section style="position:relative;min-height:clamp(600px,62cqw,900px);display:flex;align-items:center;justify-content:center;overflow:hidden;border-bottom:1px solid rgba(232,230,225,.1);background:#0d0d0d;">'+
+        '<div style="position:absolute;inset:0;background-image:linear-gradient(rgba(232,230,225,.028) 1px,transparent 1px),linear-gradient(90deg,rgba(232,230,225,.028) 1px,transparent 1px);background-size:46px 46px;"></div>'+
+        '<div style="position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 30%,transparent 55%,rgba(0,0,0,.6) 100%);"></div>'+
+        '<div style="position:absolute;inset:clamp(18px,3cqw,40px);border:1px solid rgba(232,230,225,.14);"></div>'+
+        '<span style="position:absolute;left:clamp(12px,2.4cqw,34px);top:clamp(12px,2.4cqw,34px);width:13px;height:13px;border-left:1px solid rgba(232,230,225,.55);border-top:1px solid rgba(232,230,225,.55);"></span>'+
+        '<span style="position:absolute;right:clamp(12px,2.4cqw,34px);top:clamp(12px,2.4cqw,34px);width:13px;height:13px;border-right:1px solid rgba(232,230,225,.55);border-top:1px solid rgba(232,230,225,.55);"></span>'+
+        '<span style="position:absolute;left:clamp(12px,2.4cqw,34px);bottom:clamp(12px,2.4cqw,34px);width:13px;height:13px;border-left:1px solid rgba(232,230,225,.55);border-bottom:1px solid rgba(232,230,225,.55);"></span>'+
+        '<span style="position:absolute;right:clamp(12px,2.4cqw,34px);bottom:clamp(12px,2.4cqw,34px);width:13px;height:13px;border-right:1px solid rgba(232,230,225,.55);border-bottom:1px solid rgba(232,230,225,.55);"></span>'+
+        '<span style="position:absolute;left:clamp(34px,5cqw,64px);top:clamp(34px,5cqw,64px);font-family:\'Space Mono\',monospace;font-size:10px;letter-spacing:.18em;color:#5b5953;">TMR-FV / 001</span>'+
+        '<span style="position:absolute;right:clamp(34px,5cqw,64px);top:clamp(34px,5cqw,64px);font-family:\'Space Mono\',monospace;font-size:10px;letter-spacing:.18em;color:#5b5953;">N35°21′39″</span>'+
+        '<div style="position:relative;text-align:center;padding:0 24px;max-width:860px;">'+
+          '<h1 style="margin:0;font-family:\'Noto Serif JP\';font-weight:300;font-size:clamp(34px,6.6cqw,80px);line-height:1.42;letter-spacing:.04em;color:#ecebe6;text-wrap:balance;">山へ向かう前に、<br>道具を選ぶ。</h1>'+
+          '<p style="margin:clamp(26px,3.4cqw,40px) auto 0;max-width:560px;font-family:\'Noto Serif JP\';font-weight:300;font-size:clamp(13px,1.55cqw,16px);line-height:2.2;letter-spacing:.06em;color:#9a988f;">日本の町工場から生まれた、山岳ギア。<br>精密加工の技術と、野外での経験が交わる場所。</p>'+
+          '<div style="display:flex;align-items:center;justify-content:center;gap:clamp(14px,2.4cqw,26px);margin-top:clamp(34px,4.2cqw,52px);flex-wrap:wrap;font-family:\'Space Mono\',monospace;font-size:clamp(9px,1.05cqw,11px);letter-spacing:.22em;color:#7d7b73;">'+
+            '<span>MADE IN JAPAN</span><span style="width:4px;height:4px;background:#4a4843;transform:rotate(45deg);"></span><span>PRECISION CRAFT</span><span style="width:4px;height:4px;background:#4a4843;transform:rotate(45deg);"></span><span>ULTRALIGHT GEAR</span>'+
+          '</div>'+
+        '</div>'+
+        '<div style="position:absolute;right:clamp(30px,4.4cqw,58px);bottom:clamp(34px,5cqw,64px);display:flex;flex-direction:column;align-items:center;gap:14px;">'+
+          '<span style="writing-mode:vertical-rl;font-family:\'Space Mono\',monospace;font-size:10px;letter-spacing:.34em;color:#7d7b73;">SCROLL</span>'+
+          '<span style="width:1px;height:clamp(40px,6cqw,72px);background:linear-gradient(180deg,rgba(232,230,225,.5),rgba(232,230,225,0));animation:cue 1.8s ease-in-out infinite;"></span>'+
+        '</div>'+
+      '</section>'+
+      // MANIFESTO
+      '<section style="padding:clamp(64px,9cqw,140px) clamp(20px,5cqw,64px);border-bottom:1px solid rgba(232,230,225,.1);">'+
+        '<div style="font-family:\'Space Mono\',monospace;font-size:11px;letter-spacing:.2em;color:#8c8a83;margin-bottom:34px;">01 ／ PHILOSOPHY</div>'+
+        '<p style="margin:0;max-width:900px;font-family:\'Zen Kaku Gothic New\';font-weight:500;font-size:clamp(22px,3.4cqw,42px);line-height:1.6;letter-spacing:.01em;color:#e8e6e1;text-wrap:pretty;">軽さは、足し算では生まれない。<br>必要なものだけを残し、あとは削る。<span style="color:#76746d;">私たちは、町工場の旋盤とフライス盤で、山に持っていく価値のある道具だけをつくる。</span></p>'+
+      '</section>'+
+      // PROCESS STRIP
+      '<section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));border-bottom:1px solid rgba(232,230,225,.1);">'+
+        processCell('01','SOURCE','国産チタン・アルミの素材選定',true)+
+        processCell('02','MACHINE','±0.01mm の精密切削加工',true)+
+        processCell('03','FINISH','手作業によるバリ取りと仕上げ',true)+
+        processCell('04','FIELD TEST','実際の山行による検証',false)+
+      '</section>'+
+      // FEATURED
+      '<section style="padding:clamp(56px,7cqw,110px) clamp(20px,5cqw,64px) 0;">'+
+        sectionHead('02 ／ PRODUCTS','定番の道具','products','すべて見る　→')+
+      '</section>'+
+      gridProducts(products.slice(0,3))+
+      // ABOUT TEASER
+      '<section style="display:flex;flex-wrap:wrap;border-bottom:1px solid rgba(232,230,225,.1);">'+
+        '<div style="flex:1 1 360px;min-height:clamp(320px,34cqw,520px);position:relative;'+imgFill+'border-right:1px solid rgba(232,230,225,.1);">'+
+          '<span style="position:absolute;left:18px;top:16px;font-family:\'Space Mono\',monospace;font-size:10px;letter-spacing:.14em;color:#56544e;">[ IMAGE — 旋盤・町工場の様子 ]</span>'+
+        '</div>'+
+        '<div style="flex:1 1 360px;padding:clamp(44px,5cqw,84px) clamp(24px,4cqw,64px);display:flex;flex-direction:column;justify-content:center;">'+
+          '<div style="font-family:\'Space Mono\',monospace;font-size:11px;letter-spacing:.2em;color:#8c8a83;margin-bottom:24px;">03 ／ ABOUT</div>'+
+          '<h2 style="margin:0 0 22px;font-family:\'Zen Kaku Gothic New\';font-weight:900;font-size:clamp(26px,3.6cqw,44px);line-height:1.3;">町工場から、<br>山へ。</h2>'+
+          '<p style="margin:0 0 30px;font-size:clamp(14px,1.5cqw,16px);line-height:2;color:#b6b4ad;max-width:480px;">三代続く金属加工の町工場が、自分たちの山道具をつくり始めた。図面の精度をそのまま、ザックの中の一つに。</p>'+
+          '<button data-go="about" style="align-self:flex-start;background:none;border:1px solid rgba(232,230,225,.3);color:#e8e6e1;padding:14px 24px;font-family:\'Space Mono\',monospace;font-size:11px;letter-spacing:.16em;cursor:pointer;">READ MORE　→</button>'+
+        '</div>'+
+      '</section>'+
+      // JOURNAL TEASER
+      '<section style="padding:clamp(56px,7cqw,110px) clamp(20px,5cqw,64px) clamp(32px,4cqw,56px);">'+
+        sectionHead('04 ／ JOURNAL','記録','journal','すべて見る　→')+
+      '</section>'+
+      gridJournal(journal.slice(0,3))+
+      // CTA BAND
+      '<section style="padding:clamp(64px,9cqw,150px) clamp(20px,5cqw,64px);text-align:center;border-bottom:1px solid rgba(232,230,225,.1);">'+
+        '<h2 style="margin:0 0 30px;font-family:\'Zen Kaku Gothic New\';font-weight:900;font-size:clamp(26px,4.2cqw,54px);line-height:1.3;">あなたの山に、<br>最適な一つを。</h2>'+
+        '<button data-go="contact" style="'+ctaStyle+'">お問い合わせ</button>'+
+      '</section>'+
+    '</main>';
+  }
+
+  function processCell(num,en,jp,border){
+    return '<div style="padding:clamp(36px,4cqw,52px) clamp(22px,3cqw,40px);'+(border?'border-right:1px solid rgba(232,230,225,.1);':'')+'">'+
+      '<div style="font-family:\'Space Mono\',monospace;font-size:11px;letter-spacing:.16em;color:#6d6b64;margin-bottom:16px;">'+num+'</div>'+
+      '<div style="font-family:\'Archivo\';font-weight:700;font-size:15px;letter-spacing:.14em;margin-bottom:8px;">'+en+'</div>'+
+      '<div style="font-size:13px;line-height:1.7;color:#8c8a83;">'+jp+'</div>'+
+    '</div>';
+  }
+
+  function sectionHead(kicker,title,go,link){
+    return '<div style="display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:16px;margin-bottom:clamp(32px,4cqw,56px);">'+
+      '<div>'+
+        '<div style="font-family:\'Space Mono\',monospace;font-size:11px;letter-spacing:.2em;color:#8c8a83;margin-bottom:14px;">'+kicker+'</div>'+
+        '<h2 style="margin:0;font-family:\'Zen Kaku Gothic New\';font-weight:900;font-size:clamp(30px,4.4cqw,56px);line-height:1.05;letter-spacing:-.005em;">'+title+'</h2>'+
+      '</div>'+
+      '<button data-go="'+go+'" style="background:none;border:none;cursor:pointer;font-family:\'Space Mono\',monospace;font-size:11px;letter-spacing:.16em;color:#cfcdc7;padding:0;">'+link+'</button>'+
+    '</div>';
+  }
+
+  function pageAbout(){
+    return '<main>'+
+      '<section style="padding:clamp(80px,10cqw,160px) clamp(20px,5cqw,64px) clamp(44px,5cqw,72px);border-bottom:1px solid rgba(232,230,225,.1);">'+
+        '<div style="font-family:\'Space Mono\',monospace;font-size:11px;letter-spacing:.2em;color:#8c8a83;margin-bottom:30px;">ABOUT ／ 私たちについて</div>'+
+        '<h1 style="margin:0;font-family:\'Zen Kaku Gothic New\';font-weight:900;font-size:clamp(34px,6cqw,84px);line-height:1.08;letter-spacing:-.01em;">削り出す、<br>山の道具。</h1>'+
+        '<p style="margin:34px 0 0;max-width:620px;font-size:clamp(14px,1.5cqw,17px);line-height:2;color:#b6b4ad;">TMR industries は、静岡の金属加工メーカーが立ち上げたガレージブランドです。航空・医療部品で培った精密切削の技術を、超軽量の山道具に注ぎ込んでいます。</p>'+
+      '</section>'+
+      '<section style="display:flex;flex-wrap:wrap;border-bottom:1px solid rgba(232,230,225,.1);">'+
+        '<div style="flex:1 1 380px;min-height:clamp(340px,36cqw,560px);position:relative;'+imgFill+'border-right:1px solid rgba(232,230,225,.1);">'+
+          '<span style="position:absolute;left:18px;top:16px;font-family:\'Space Mono\',monospace;font-size:10px;letter-spacing:.14em;color:#56544e;">[ IMAGE — 工場・加工風景 ]</span>'+
+        '</div>'+
+        '<div style="flex:1 1 380px;padding:clamp(48px,5cqw,88px) clamp(24px,4cqw,64px);display:flex;flex-direction:column;justify-content:center;">'+
+          '<div style="font-family:\'Space Mono\',monospace;font-size:11px;letter-spacing:.2em;color:#8c8a83;margin-bottom:24px;">OUR STORY</div>'+
+          '<h2 style="margin:0 0 24px;font-family:\'Zen Kaku Gothic New\';font-weight:900;font-size:clamp(24px,3.2cqw,40px);line-height:1.4;">図面の精度を、<br>そのまま山へ。</h2>'+
+          '<p style="margin:0 0 18px;font-size:clamp(14px,1.5cqw,16px);line-height:2;color:#b6b4ad;">創業以来、ミクロン単位の公差と向き合ってきました。その同じ手で削り出す道具は、軽さも、強さも、手に取ったときの精度感も妥協しません。</p>'+
+          '<p style="margin:0;font-size:clamp(14px,1.5cqw,16px);line-height:2;color:#b6b4ad;">一つひとつのバリを手作業で取り、実際の山で検証してから出荷します。</p>'+
+        '</div>'+
+      '</section>'+
+      '<section style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));border-bottom:1px solid rgba(232,230,225,.1);">'+
+        valueCell('VALUE 01','精度','±0.01mm の切削公差。ネジ一つの噛み合わせまで設計します。',true)+
+        valueCell('VALUE 02','軽量','必要な強度を保ちながら、1g単位で肉抜きを最適化します。',true)+
+        valueCell('VALUE 03','耐久','航空グレードの素材で、長く使い込めるものだけをつくります。',false)+
+      '</section>'+
+      '<section style="padding:clamp(56px,7cqw,110px) clamp(20px,5cqw,64px);border-bottom:1px solid rgba(232,230,225,.1);">'+
+        '<div style="font-family:\'Space Mono\',monospace;font-size:11px;letter-spacing:.2em;color:#8c8a83;margin-bottom:40px;">MATERIALS ／ 素材</div>'+
+        '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1px;background:rgba(232,230,225,.1);border:1px solid rgba(232,230,225,.1);">'+
+          matCell('Ti-6Al-4V','チタン合金')+matCell('Ti GR1','純チタン')+matCell('Al 7075','超々ジュラルミン')+matCell('X-Pac VX21','軽量生地')+
+        '</div>'+
+      '</section>'+
+      '<section style="position:relative;min-height:clamp(300px,30cqw,460px);'+imgFill+'border-bottom:1px solid rgba(232,230,225,.1);">'+
+        '<span style="position:absolute;left:20px;top:18px;font-family:\'Space Mono\',monospace;font-size:10px;letter-spacing:.14em;color:#56544e;">[ IMAGE — フィールド／山岳写真 ]</span>'+
+      '</section>'+
+      '<section style="padding:clamp(64px,9cqw,140px) clamp(20px,5cqw,64px);text-align:center;border-bottom:1px solid rgba(232,230,225,.1);">'+
+        '<h2 style="margin:0 0 28px;font-family:\'Zen Kaku Gothic New\';font-weight:900;font-size:clamp(24px,3.8cqw,48px);line-height:1.3;">道具を、見てみる。</h2>'+
+        '<button data-go="products" style="'+ctaStyle+'">PRODUCTS</button>'+
+      '</section>'+
+    '</main>';
+  }
+
+  function valueCell(kicker,title,body,border){
+    return '<div style="padding:clamp(40px,5cqw,72px) clamp(24px,3cqw,44px);'+(border?'border-right:1px solid rgba(232,230,225,.1);':'')+'">'+
+      '<div style="font-family:\'Space Mono\',monospace;font-size:11px;letter-spacing:.16em;color:#6d6b64;margin-bottom:20px;">'+kicker+'</div>'+
+      '<h3 style="margin:0 0 14px;font-family:\'Zen Kaku Gothic New\';font-weight:700;font-size:22px;">'+title+'</h3>'+
+      '<p style="margin:0;font-size:14px;line-height:1.9;color:#8c8a83;">'+body+'</p>'+
+    '</div>';
+  }
+  function matCell(code,jp){
+    return '<div style="background:#0a0a0a;padding:28px 24px;"><div style="font-family:\'Space Mono\',monospace;font-size:11px;color:#6d6b64;margin-bottom:10px;">'+code+'</div><div style="font-family:\'Zen Kaku Gothic New\';font-size:15px;color:#e8e6e1;">'+jp+'</div></div>';
+  }
+
+  function pageProducts(){
+    var filtered = state.cat === 'ALL' ? products : products.filter(function(p){return p.cat===state.cat;});
+    var chips = cats.map(function(c){
+      var on = c === state.cat;
+      return '<button data-cat="'+c+'" style="padding:9px 16px;cursor:pointer;font-family:\'Space Mono\',monospace;font-size:11px;letter-spacing:.14em;border:1px solid '+(on?'transparent':'rgba(232,230,225,.2)')+';background:'+(on?accent:'transparent')+';color:'+(on?'#0a0a0a':'#a9a7a0')+';">'+c+'</button>';
+    }).join('');
+    return '<main>'+
+      '<section style="padding:clamp(80px,10cqw,160px) clamp(20px,5cqw,64px) clamp(36px,4cqw,56px);">'+
+        '<div style="font-family:\'Space Mono\',monospace;font-size:11px;letter-spacing:.2em;color:#8c8a83;margin-bottom:30px;">PRODUCTS ／ 道具一覧</div>'+
+        '<h1 style="margin:0;font-family:\'Zen Kaku Gothic New\';font-weight:900;font-size:clamp(34px,6cqw,84px);line-height:1.08;letter-spacing:-.01em;">道具一覧</h1>'+
+      '</section>'+
+      '<section style="padding:0 clamp(20px,5cqw,64px) clamp(32px,4cqw,48px);">'+
+        '<div style="display:flex;flex-wrap:wrap;gap:10px;">'+chips+'</div>'+
+      '</section>'+
+      gridProducts(filtered)+
+      '<section style="padding:clamp(48px,6cqw,90px) clamp(20px,5cqw,64px);">'+
+        '<p style="margin:0;font-family:\'Space Mono\',monospace;font-size:11px;letter-spacing:.1em;line-height:2;color:#6d6b64;max-width:560px;">※ 価格・仕様はサンプルです。商品写真・説明文は支給データに差し替えます。受注生産品は納期が前後する場合があります。</p>'+
+      '</section>'+
+    '</main>';
+  }
+
+  function pageJournal(){
+    return '<main>'+
+      '<section style="padding:clamp(80px,10cqw,160px) clamp(20px,5cqw,64px) clamp(36px,4cqw,56px);">'+
+        '<div style="font-family:\'Space Mono\',monospace;font-size:11px;letter-spacing:.2em;color:#8c8a83;margin-bottom:30px;">JOURNAL ／ 記録</div>'+
+        '<h1 style="margin:0;font-family:\'Zen Kaku Gothic New\';font-weight:900;font-size:clamp(34px,6cqw,84px);line-height:1.08;letter-spacing:-.01em;">記録</h1>'+
+      '</section>'+
+      '<section style="padding:0 clamp(20px,5cqw,64px) clamp(40px,5cqw,64px);">'+
+        '<article style="display:flex;flex-wrap:wrap;border:1px solid rgba(232,230,225,.1);cursor:pointer;">'+
+          '<div style="flex:1 1 380px;aspect-ratio:16/10;min-height:260px;position:relative;'+imgFill+'">'+
+            '<span style="position:absolute;left:16px;bottom:14px;font-family:\'Space Mono\',monospace;font-size:11px;letter-spacing:.06em;color:#9b998f;">FEATURE — RIDGE TEST</span>'+
+          '</div>'+
+          '<div style="flex:1 1 340px;padding:clamp(36px,4cqw,64px);display:flex;flex-direction:column;justify-content:center;">'+
+            '<div style="display:flex;gap:14px;font-family:\'Space Mono\',monospace;font-size:10px;letter-spacing:.12em;color:#6d6b64;margin-bottom:20px;"><span>2026.05.28</span><span style="opacity:.4;">／</span><span>FIELD</span></div>'+
+            '<h2 style="margin:0 0 18px;font-family:\'Zen Kaku Gothic New\';font-weight:900;font-size:clamp(22px,2.8cqw,34px);line-height:1.5;">富士山西麓、<br>夜明けの稜線テスト。</h2>'+
+            '<p style="margin:0;font-size:15px;line-height:2;color:#8c8a83;max-width:440px;">標高差1,400mを背負って登り、新作ULパックの背面とフレームを検証した記録。</p>'+
+          '</div>'+
+        '</article>'+
+      '</section>'+
+      gridJournal(journal)+
+    '</main>';
+  }
+
+  function pageContact(){
+    var formOrSent = state.sent
+      ? '<div style="border:1px solid rgba(232,230,225,.2);padding:48px 36px;text-align:center;">'+
+          '<div style="font-family:\'Space Mono\',monospace;font-size:11px;letter-spacing:.2em;color:#8c8a83;margin-bottom:18px;">SENT</div>'+
+          '<h3 style="margin:0 0 12px;font-family:\'Zen Kaku Gothic New\';font-weight:700;font-size:24px;">送信しました。</h3>'+
+          '<p style="margin:0;font-size:14px;line-height:1.9;color:#8c8a83;">お問い合わせありがとうございます。担当者よりご連絡いたします。</p>'+
+        '</div>'
+      : '<form id="contact-form" style="display:flex;flex-direction:column;gap:30px;max-width:520px;">'+
+          field('NAME ／ お名前','text')+
+          field('EMAIL ／ メール','email')+
+          field('SUBJECT ／ 件名','text')+
+          '<label style="display:flex;flex-direction:column;gap:10px;">'+
+            '<span style="font-family:\'Space Mono\',monospace;font-size:10px;letter-spacing:.16em;color:#8c8a83;">MESSAGE ／ お問い合わせ内容</span>'+
+            '<textarea rows="5" style="width:100%;background:transparent;border:none;border-bottom:1px solid rgba(232,230,225,.2);padding:11px 0;color:#e8e6e1;font-family:\'Zen Kaku Gothic New\';font-size:15px;outline:none;resize:vertical;"></textarea>'+
+          '</label>'+
+          '<button type="submit" style="'+ctaStyle+'">送信する</button>'+
+        '</form>';
+    return '<main>'+
+      '<section style="padding:clamp(80px,10cqw,160px) clamp(20px,5cqw,64px) clamp(36px,4cqw,56px);border-bottom:1px solid rgba(232,230,225,.1);">'+
+        '<div style="font-family:\'Space Mono\',monospace;font-size:11px;letter-spacing:.2em;color:#8c8a83;margin-bottom:30px;">CONTACT ／ お問い合わせ</div>'+
+        '<h1 style="margin:0 0 20px;font-family:\'Zen Kaku Gothic New\';font-weight:900;font-size:clamp(34px,6cqw,84px);line-height:1.08;letter-spacing:-.01em;">お問い合わせ</h1>'+
+        '<p style="margin:0;max-width:560px;font-size:clamp(14px,1.5cqw,16px);line-height:2;color:#b6b4ad;">製品・受注生産・卸についてのご相談はこちらから。2〜3営業日以内にご返信します。</p>'+
+      '</section>'+
+      '<section style="display:flex;flex-wrap:wrap;">'+
+        '<div style="flex:1 1 420px;padding:clamp(44px,5cqw,80px) clamp(24px,4cqw,64px);border-right:1px solid rgba(232,230,225,.1);">'+formOrSent+'</div>'+
+        '<div style="flex:1 1 300px;padding:clamp(44px,5cqw,80px) clamp(24px,4cqw,64px);display:flex;flex-direction:column;gap:40px;">'+
+          infoBlock('STUDIO','<div style="font-family:\'Zen Kaku Gothic New\';font-size:15px;line-height:1.9;color:#d6d4ce;">〒000-0000<br>静岡県○○市○○町 0-0-0<br>TMR industries</div>')+
+          infoBlock('CONTACT','<div style="font-family:\'Space Mono\',monospace;font-size:13px;line-height:1.9;color:#d6d4ce;">info@tmr-ind.jp<br>TEL 000-0000-0000</div>')+
+          infoBlock('HOURS','<div style="font-family:\'Zen Kaku Gothic New\';font-size:14px;line-height:1.9;color:#8c8a83;">平日 9:00 – 17:00<br>土日祝休</div>')+
+          '<div style="position:relative;aspect-ratio:4/3;'+imgFill+'border:1px solid rgba(232,230,225,.1);">'+
+            '<span style="position:absolute;left:14px;top:12px;font-family:\'Space Mono\',monospace;font-size:9px;letter-spacing:.14em;color:#56544e;">[ MAP ]</span>'+
+            '<span style="position:absolute;left:14px;bottom:13px;font-family:\'Space Mono\',monospace;font-size:10px;letter-spacing:.08em;color:#76746d;">N35°21′39″ E138°43′39″</span>'+
+          '</div>'+
+        '</div>'+
+      '</section>'+
+    '</main>';
+  }
+
+  function field(label,type){
+    return '<label style="display:flex;flex-direction:column;gap:10px;">'+
+      '<span style="font-family:\'Space Mono\',monospace;font-size:10px;letter-spacing:.16em;color:#8c8a83;">'+label+'</span>'+
+      '<input type="'+type+'" style="width:100%;background:transparent;border:none;border-bottom:1px solid rgba(232,230,225,.2);padding:11px 0;color:#e8e6e1;font-family:\'Zen Kaku Gothic New\';font-size:15px;outline:none;">'+
+    '</label>';
+  }
+  function infoBlock(label,body){
+    return '<div><div style="font-family:\'Space Mono\',monospace;font-size:10px;letter-spacing:.16em;color:#6d6b64;margin-bottom:14px;">'+label+'</div>'+body+'</div>';
+  }
+
+  function footer(){
+    function fLink(page,label){
+      return '<button data-go="'+page+'" style="text-align:left;background:none;border:none;cursor:pointer;padding:0;font-family:\'Zen Kaku Gothic New\';font-size:14px;color:#b6b4ad;">'+label+'</button>';
+    }
+    return '<footer style="padding:clamp(56px,7cqw,100px) clamp(20px,5cqw,64px) 36px;border-top:1px solid rgba(232,230,225,.1);background:#070706;">'+
+      '<div style="display:flex;flex-wrap:wrap;gap:48px;justify-content:space-between;margin-bottom:clamp(48px,6cqw,80px);">'+
+        '<div style="flex:1 1 260px;">'+
+          '<div style="display:flex;align-items:baseline;gap:9px;margin-bottom:20px;">'+
+            '<span style="font-family:\'Archivo\';font-weight:900;font-size:30px;letter-spacing:.04em;">TMR</span>'+
+            '<span style="font-family:\'Space Mono\',monospace;font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:#8c8a83;">industries</span>'+
+          '</div>'+
+          '<p style="margin:0;max-width:300px;font-size:13px;line-height:1.9;color:#76746d;">精密加工の町工場がつくる、超軽量の山道具。</p>'+
+        '</div>'+
+        '<div style="display:flex;gap:clamp(40px,6cqw,90px);flex-wrap:wrap;">'+
+          '<div style="display:flex;flex-direction:column;gap:14px;">'+
+            '<div style="font-family:\'Space Mono\',monospace;font-size:10px;letter-spacing:.16em;color:#56544e;margin-bottom:4px;">SITE</div>'+
+            fLink('about','ABOUT')+fLink('products','PRODUCTS')+fLink('journal','JOURNAL')+fLink('contact','CONTACT')+
+          '</div>'+
+          '<div style="display:flex;flex-direction:column;gap:14px;">'+
+            '<div style="font-family:\'Space Mono\',monospace;font-size:10px;letter-spacing:.16em;color:#56544e;margin-bottom:4px;">SNS</div>'+
+            '<span style="font-family:\'Space Mono\',monospace;font-size:13px;color:#b6b4ad;">Instagram</span>'+
+            '<span style="font-family:\'Space Mono\',monospace;font-size:13px;color:#b6b4ad;">X / Twitter</span>'+
+            '<span style="font-family:\'Space Mono\',monospace;font-size:13px;color:#b6b4ad;">YouTube</span>'+
+          '</div>'+
+        '</div>'+
+      '</div>'+
+      '<div style="display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;padding-top:26px;border-top:1px solid rgba(232,230,225,.08);font-family:\'Space Mono\',monospace;font-size:10px;letter-spacing:.12em;color:#56544e;">'+
+        '<span>© 2026 TMR INDUSTRIES</span><span>MADE IN JAPAN ／ SHIZUOKA</span>'+
+      '</div>'+
+    '</footer>';
+  }
+
+  // ---- device frame ----
+  function applyFrame(){
+    var stage = document.getElementById('stage');
+    var frame = document.getElementById('frame');
+    var mobile = state.device === 'mobile';
+    stage.classList.toggle('is-mobile', mobile);
+    if (mobile){
+      frame.style.cssText = "width:390px;height:94vh;max-height:860px;border-radius:42px;border:10px solid #161616;box-shadow:0 30px 90px rgba(0,0,0,.7);overflow:hidden;background:#0a0a0a;";
+    } else {
+      frame.style.cssText = "width:100%;height:100vh;background:#0a0a0a;";
+    }
+  }
+
+  // ---- render ----
+  var pages = { top:pageTop, about:pageAbout, products:pageProducts, journal:pageJournal, contact:pageContact };
+
+  function render(resetScroll){
+    var scroller = document.getElementById('scroller');
+    scroller.innerHTML = header() + pages[state.page]() + footer();
+    wire(scroller);
+    if (resetScroll) scroller.scrollTop = 0;
+  }
+
+  function go(page){
+    state.page = page; state.navOpen = false; state.sent = false;
+    render(true);
+  }
+
+  function wire(root){
+    // navigation
+    root.querySelectorAll('[data-go]').forEach(function(el){
+      el.addEventListener('click', function(){ go(el.getAttribute('data-go')); });
+    });
+    // mobile nav toggle
+    var t = root.querySelector('[data-nav-toggle]');
+    if (t) t.addEventListener('click', function(e){ e.stopPropagation(); state.navOpen = !state.navOpen; render(false); });
+    // product category filter
+    root.querySelectorAll('[data-cat]').forEach(function(el){
+      el.addEventListener('click', function(){ state.cat = el.getAttribute('data-cat'); render(false); });
+    });
+    // card hover
+    root.querySelectorAll('[data-hover-bg]').forEach(function(el){
+      var hb = el.getAttribute('data-hover-bg'), base = el.style.background;
+      el.addEventListener('mouseenter', function(){ el.style.background = hb; });
+      el.addEventListener('mouseleave', function(){ el.style.background = base; });
+    });
+    // contact form
+    var f = root.querySelector('#contact-form');
+    if (f) f.addEventListener('submit', function(e){ e.preventDefault(); state.sent = true; render(true); });
+  }
+
+  // device toggle buttons
+  function styleToggle(){
+    [['btn-pc','desktop'],['btn-sp','mobile']].forEach(function(pair){
+      var el = document.getElementById(pair[0]);
+      var on = state.device === pair[1];
+      el.style.cssText = "padding:7px 13px;border:none;cursor:pointer;font-family:'Space Mono',monospace;font-size:11px;letter-spacing:.12em;background:"+(on?'#e8e6e1':'transparent')+";color:"+(on?'#0a0a0a':'#8c8a83')+";";
+    });
+  }
+  ['btn-pc','btn-sp'].forEach(function(id){
+    document.getElementById(id).addEventListener('click', function(){
+      state.device = this.getAttribute('data-dev');
+      applyFrame(); styleToggle();
+    });
+  });
+
+  // init
+  applyFrame(); styleToggle(); render(false);
+})();
+</script>
+</body>
+</html>
